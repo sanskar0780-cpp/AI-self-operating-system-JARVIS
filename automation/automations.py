@@ -48,7 +48,6 @@ async def autonomous_mode(objective):
         # screen_desc = await asyncio.to_thread(vision_ai, screen)
 
 
-
         context_text = json.dumps(
             runtime_context,
             indent=2

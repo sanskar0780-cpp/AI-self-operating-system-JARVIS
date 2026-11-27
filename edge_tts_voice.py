@@ -10,7 +10,7 @@ import pygame
 pygame.mixer.init()
 
 hindi_model = "hi-IN-MadhurNeural"
-english_model = "en-US-AriaNeural"
+english_model = "en-US-AndrewNeural"
 
 model = english_model
 

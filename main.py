@@ -422,9 +422,17 @@ async def handler_common(text, event):
     return
 
 tg_client = TelegramClient("jarvis_session", Telegram_api, Telegram_api_hash)
+
+first_message_tele = True
+
 @tg_client.on(events.NewMessage)
 async def handler(event):
-    await event.reply("Initialized telegram control")
+    global first_message_tele
+
+    if first_message_tele:
+        await event.reply("Initialized telegram control")
+
+    first_message_tele = False
     if event.chat_id != Telegram_chat_id:
         return
 
