@@ -6,8 +6,8 @@ import os
 import pytesseract
 from dotenv import load_dotenv
 import whisper
-import AI_Assistant.utils.config as config
-from AI_Assistant.memory.chat_history import ACTION_HISTORY
+import utils.config as config
+from memory.chat_history import ACTION_HISTORY
 from automation.automations import autonomous_mode, execute_action, web_execute_action, web_autonomous_mode
 from tools.tools import screenshot_capture, convert_to_wav, find_send_file
 

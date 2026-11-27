@@ -1,9 +1,9 @@
 import uiautomation as auto
 
-from AI_Assistant.runtime_state.runtime_process_info import get_process_info
-from AI_Assistant.runtime_state.runtime_state import set_focus
+from runtime_state.runtime_process_info import get_process_info
+from runtime_state.runtime_state import set_focus
 
-from AI_Assistant.automation.ui_automation import find_relevant_controls, extract_ui_keywords
+from automation.ui_automation import find_relevant_controls, extract_ui_keywords
 
 
 async def observe(objective=None):

@@ -1,8 +1,8 @@
 
 
-from AI_Assistant.memory.chat_history import CHAT_HISTORY, ACTION_HISTORY
-from AI_Assistant.utils.config import ai_client, encode_image, ai_client2
-from AI_Assistant.prompts import WEB_PROMPT_STD, SYSTEM_PROMPT_STD
+from memory.chat_history import CHAT_HISTORY, ACTION_HISTORY
+from utils.config import ai_client, encode_image, ai_client2
+from prompts import WEB_PROMPT_STD, SYSTEM_PROMPT_STD
 
 
 def ask_ai(prompt ,used_for):

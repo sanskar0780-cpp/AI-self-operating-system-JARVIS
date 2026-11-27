@@ -3,14 +3,14 @@ import pyautogui
 import random
 import json
 
-from AI_Assistant.runtime_state.observe import observe
-from AI_Assistant.utils.json_utils import clean_json, extract_json
-from AI_Assistant.tools.tools import screenshot_capture, find_text_onscr, find_image_center
-import AI_Assistant.utils.config as config
-from AI_Assistant.AI_operations.ai_models import vision_ai, decide_action, decide_action_groq
-from AI_Assistant.memory.chat_history import AUTONOMOUS_TASKS, ACTION_HISTORY
-from AI_Assistant.runtime_state.runtime_process_info import get_process_info
-from AI_Assistant.runtime_state.runtime_state import (
+from runtime_state.observe import observe
+from utils.json_utils import clean_json, extract_json
+from tools.tools import screenshot_capture, find_text_onscr, find_image_center
+import utils.config as config
+from AI_operations.ai_models import vision_ai, decide_action, decide_action_groq
+from memory.chat_history import AUTONOMOUS_TASKS, ACTION_HISTORY
+from runtime_state.runtime_process_info import get_process_info
+from runtime_state.runtime_state import (
     JARVIS_STATE,
     set_task,
     set_focus,
@@ -21,32 +21,48 @@ from AI_Assistant.runtime_state.runtime_state import (
     get_runtime_context
 )
 
-from AI_Assistant.automation.ui_automation import click_control
+from automation.ui_automation import click_control
+from automation.task_verifier import verify_task
+
 
 async def autonomous_mode(objective):
     config.INTERRUPT = False
-
     set_task(objective)
 
-    while True:
+    MAX_ITERATIONS = 5
+    recent_actions = []
+
+    for iteration in range(MAX_ITERATIONS):
+
         if config.INTERRUPT:
-            print("Interrupted")
             config.INTERRUPT = False
             return {"status": "fail", "error": "Interrupted"}
 
         observation = await observe(objective)
 
-        runtime_context = get_runtime_context()
-
         if observation["status"] == "fail":
             return observation
 
+        print(f"\nITERATION: {iteration + 1}")
         print("\nOBSERVATION:")
         print(observation)
 
-        # screen = await asyncio.to_thread(screenshot_capture)
-        # screen_desc = await asyncio.to_thread(vision_ai, screen)
+        verified = verify_task(objective, observation)
 
+        if verified is True:
+            print("TASK VERIFIED SUCCESSFULLY")
+
+            complete_task(
+                f"Verified completion: {objective}"
+            )
+
+            return {
+                "status": "done",
+                "summary": "Task independently verified",
+                "verified": True
+            }
+
+        runtime_context = get_runtime_context()
 
         context_text = json.dumps(
             runtime_context,
@@ -58,32 +74,44 @@ async def autonomous_mode(objective):
             indent=2
         )
 
-        print("\n CONTEXT:\n", runtime_context)
+        print("\nCONTEXT:\n", runtime_context)
 
-        action = decide_action_groq(objective, context_text, observation_text)
+        action = decide_action_groq(
+            objective,
+            context_text,
+            observation_text
+        )
 
-        action_key = json.dumps(action, sort_keys=True)
+        action_key = json.dumps(
+            action,
+            sort_keys=True
+        )
 
-        if action_key in ACTION_HISTORY[-3:]:
+        if action_key in recent_actions[-3:]:
             return {
                 "status": "fail",
-                "error": "Agent repeated the same action sequence without progress"
+                "error": "Repeated action sequence without progress"
             }
 
-        ACTION_HISTORY.append(action_key)
+        recent_actions.append(action_key)
 
-        with open("action_history.json", "w") as f:
-            json.dump(ACTION_HISTORY[-20:], f, indent=2)
+        print("\nACTION:\n", action)
 
-        print("\n ACTION:\n", action)
         await asyncio.sleep(0.5)
+
         result = await execute_action(action)
 
         if result["status"] == "fail":
             return result
 
         if result["status"] == "done":
-            return result
+            print("AI claims task is complete. Verifying...")
+
+    return {
+        "status": "fail",
+        "error": "Maximum iterations reached without verified completion"
+    }
+
 
 async def execute_action(action):
 
@@ -155,11 +183,11 @@ async def execute_action(action):
                 )
 
             elif op == "done":
-                print("done :", act["summary"])
-                complete_task(f"Last task done : {act['summary']}")
+                print("AI claims complete :", act["summary"])
+
                 return {
-                    "status": "done",
-                    "summary": act.get("summary", "Task completed")
+                    "status": "continue",
+                    "reason": "Completion requires independent verification"
                 }
 
             elif op == "click_text":
