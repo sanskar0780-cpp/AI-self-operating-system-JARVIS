@@ -10,7 +10,7 @@ import pygame
 pygame.mixer.init()
 
 hindi_model = "hi-IN-MadhurNeural"
-english_model = "en-US-AndrewMultilingualNeural"
+english_model = "en-US-AriaNeural"
 
 model = english_model
 
@@ -26,7 +26,7 @@ async def tts_speak(text):
         return
     text = str(text)[:200]
     try:
-        communicate = edge_tts.Communicate(text, model)
+        communicate = edge_tts.Communicate(text = text, voice = model)
         audio_data = b""
 
         async for chunk in communicate.stream():
