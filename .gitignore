@@ -21,10 +21,6 @@ main.spec
 main.exe
 main.pkg
 
-# AUDIO / TEMP FILES
-*.wav
-*.mp3
-
 # LOGS
 *.log
 
@@ -35,3 +31,17 @@ Thumbs.db
 # IDE FILES
 .vscode/
 .idea/
+# LOCAL BACKUPS
+AI_Assistant_backup.bundle
+
+# SEPARATE LOCAL PROJECTS
+AI_Assistant/
+Air_Guitar/
+Air_Car/
+Head_shift_music_player/
+PDF_maker_manager/
+testing/
+
+# LOCAL DEBUG FILES
+haha.png
+ocr_debug*.png
