@@ -1,4 +1,3 @@
-
 import re
 
 
@@ -23,9 +22,19 @@ def verify_task(task: str, observation: dict):
 
     # 1. Browser Google search verification
     search_match = re.search(
-        r"\bsearch(?:\s+google)?\s+for\s+(.+?)\s*$",
+        r'\bsearch(?:\s+google)?\s+for\s+["“](.+?)["”]',
         task_lower
     )
+
+    # Fall back to unquoted query
+    if not search_match:
+        search_match = re.search(
+            r"\bsearch(?:\s+google)?\s+for\s+(.+?)\s*$",
+            task_lower
+        )
+
+    if search_match:
+        query = normalize(search_match.group(1))
 
     if search_match:
         query = normalize(search_match.group(1))

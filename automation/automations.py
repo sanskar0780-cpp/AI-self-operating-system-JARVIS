@@ -25,12 +25,18 @@ from automation.ui_automation import click_control
 from automation.task_verifier import verify_task
 
 
+
 async def autonomous_mode(objective):
     config.INTERRUPT = False
     set_task(objective)
 
     MAX_ITERATIONS = 5
+    MAX_RECOVERY_ATTEMPTS = 2
+
     recent_actions = []
+    recovery_attempts = 0
+    recovery_feedback = "No recovery attempted."
+    pending_done_claim = None
 
     for iteration in range(MAX_ITERATIONS):
 
@@ -44,9 +50,9 @@ async def autonomous_mode(objective):
             return observation
 
         print(f"\nITERATION: {iteration + 1}")
-        print("\nOBSERVATION:")
-        print(observation)
+        print("\nOBSERVATION:\n", observation)
 
+        # Independent completion verification
         verified = verify_task(objective, observation)
 
         if verified is True:
@@ -59,13 +65,56 @@ async def autonomous_mode(objective):
             return {
                 "status": "done",
                 "summary": "Task independently verified",
-                "verified": True
+                "verified": True,
+                "iterations": iteration + 1,
+                "recovery_attempts": recovery_attempts
             }
+
+        #  Handle an unverified completion claim
+        if pending_done_claim is not None:
+
+            if verified is None:
+                return {
+                    "status": "unverified",
+                    "summary": pending_done_claim,
+                    "error": "No independent verifier exists for this task"
+                }
+
+            recovery_attempts += 1
+
+            if recovery_attempts > MAX_RECOVERY_ATTEMPTS:
+                return {
+                    "status": "fail",
+                    "error": "Completion could not be verified after recovery attempts"
+                }
+
+            recovery_feedback = (
+                "The previous completion claim was rejected. "
+                "Expected task outcome is still not verified. "
+                "Do not repeat the entire previous workflow. "
+                "Inspect the current interface and choose the "
+                "smallest corrective action."
+            )
+
+            pending_done_claim = None
 
         runtime_context = get_runtime_context()
 
+        planner_context = {
+            "runtime_context": runtime_context,
+            "verification": {
+                "status": (
+                    "not_verified" if verified is False
+                    else "unsupported"
+                ),
+                "recovery_attempt": recovery_attempts,
+                "max_recovery_attempts": MAX_RECOVERY_ATTEMPTS,
+                "feedback": recovery_feedback
+            }
+        }
+
         context_text = json.dumps(
-            runtime_context,
+            planner_context,
             indent=2
         )
 
@@ -74,42 +123,78 @@ async def autonomous_mode(objective):
             indent=2
         )
 
-        print("\nCONTEXT:\n", runtime_context)
-
+        # Generate next action
         action = decide_action_groq(
             objective,
             context_text,
             observation_text
         )
 
-        action_key = json.dumps(
-            action,
-            sort_keys=True
-        )
+        action_key = json.dumps(action, sort_keys=True)
 
+        # Detect repeated action sequences
         if action_key in recent_actions[-3:]:
-            return {
-                "status": "fail",
-                "error": "Repeated action sequence without progress"
-            }
+
+            recovery_attempts += 1
+
+            if recovery_attempts > MAX_RECOVERY_ATTEMPTS:
+                return {
+                    "status": "fail",
+                    "error": "Repeated actions without progress"
+                }
+
+            print("[RECOVERY] Repeated action detected")
+
+            recovery_feedback = (
+                "Your previous action sequence was repeated "
+                "without progress. Do not reproduce it. "
+                "Choose a different strategy using the current UI."
+            )
+            continue
 
         recent_actions.append(action_key)
-
         print("\nACTION:\n", action)
-
         await asyncio.sleep(0.5)
 
+        #Execute action
         result = await execute_action(action)
 
+        #Recover from execution errors
         if result["status"] == "fail":
-            return result
 
-        if result["status"] == "done":
-            print("AI claims task is complete. Verifying...")
+            if "Interrupted" in result.get("error", ""):
+                return result
+
+            recovery_attempts += 1
+
+            if recovery_attempts > MAX_RECOVERY_ATTEMPTS:
+                return result
+
+            recovery_feedback = (
+                f"Previous action failed: {result.get('error')}. "
+                "Re-observe the interface and select an "
+                "alternative corrective action."
+            )
+
+            print("[RECOVERY]", recovery_feedback)
+            continue
+
+        if result.get("claimed_done"):
+            pending_done_claim = result.get("summary")
+            recovery_feedback = (
+                "AI reported completion. Independent verification "
+                "will determine whether the task is finished."
+            )
+        else:
+            recovery_feedback = (
+                "Previous action executed. Check the resulting "
+                "interface state before planning further."
+            )
 
     return {
         "status": "fail",
-        "error": "Maximum iterations reached without verified completion"
+        "error": "Maximum planning iterations reached",
+        "recovery_attempts": recovery_attempts
     }
 
 
@@ -182,12 +267,15 @@ async def execute_action(action):
                     "success"
                 )
 
-            elif op == "done":
-                print("AI claims complete :", act["summary"])
 
+            elif op == "done":
+                summary = act.get("summary", "Task completion claimed")
+
+                print("AI claims complete:", summary)
                 return {
                     "status": "continue",
-                    "reason": "Completion requires independent verification"
+                    "claimed_done": True,
+                    "summary": summary
                 }
 
             elif op == "click_text":
