@@ -1,8 +1,7 @@
-
-
+import json
 from memory.chat_history import CHAT_HISTORY, ACTION_HISTORY
-from utils.config import ai_client, encode_image, ai_client2
-from prompts import WEB_PROMPT_STD, SYSTEM_PROMPT_STD
+from utils.config import ai_client, encode_image, ai_client2, ai_client3, TASK_PLAN_SCHEMA
+from prompts import WEB_PROMPT_STD, SYSTEM_PROMPT_STD, GEMINI_TASK_PROMPT
 
 
 def ask_ai(prompt ,used_for):
@@ -59,6 +58,28 @@ ACTION_MODELS = [
     "meta-llama/llama-3.2-11b-vision-instruct:free",
     "google/gemma-3-4b-it:free"
 ]
+
+def generate_task_plans(objective):
+    prompt = GEMINI_TASK_PROMPT.format(objective=objective)
+    try:
+        stream = ai_client3.responses.create(
+            model= "gemini-3.6-flash",
+            input=prompt,
+            response_format={
+                "type" : "text",
+                "mime_type" : "application/json",
+                "schema" : TASK_PLAN_SCHEMA
+            },
+        )
+        if not stream.output_text:
+            raise ValueError("Gemini returned an empty response")
+
+        return json.loads(stream.output_text)
+
+    except Exception as e:
+        print("Error : ",e)
+
+    return "[]"
 
 def decide_action_groq(objective,context_text, observation_text):
     if context_text == 'web' :

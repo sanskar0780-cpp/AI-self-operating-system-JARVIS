@@ -25,7 +25,6 @@ from automation.ui_automation import click_control
 from automation.task_verifier import verify_task
 
 
-
 async def autonomous_mode(objective):
     config.INTERRUPT = False
     set_task(objective)
@@ -153,8 +152,16 @@ async def autonomous_mode(objective):
             continue
 
         recent_actions.append(action_key)
+
+        ACTION_HISTORY.append(action_key)
+
+        with open("action_history.json", "w") as f:
+            json.dump(ACTION_HISTORY[-20:], f, indent=2)
+
+
         print("\nACTION:\n", action)
         await asyncio.sleep(0.5)
+
 
         #Execute action
         result = await execute_action(action)

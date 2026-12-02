@@ -1,5 +1,32 @@
 import re
 
+PDF_VIEWERS = {
+    "msedge.exe",
+    "chrome.exe",
+    "brave.exe",
+    "acrord32.exe",
+    "acrobat.exe",
+    "foxitreader.exe",
+}
+
+def verify_pdf_open(filename, app, window, focused, control_type):
+    app = (app or "").lower()
+    window = normalize(window)
+    focused = normalize(focused)
+    control_type = (control_type or "").lower()
+
+    if app not in PDF_VIEWERS:
+        return False
+
+    if normalize(filename) not in window:
+        return False
+
+    document_active = (
+        control_type == "documentcontrol"
+        or "pdf document" in focused
+    )
+
+    return document_active
 
 def normalize(text):
     return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
@@ -20,7 +47,7 @@ def verify_task(task: str, observation: dict):
 
     print(f"[VERIFIER] Checking: {task} | App: {app} | Window: {window}")
 
-    # 1. Browser Google search verification
+    #1. Browser Google search verification
     search_match = re.search(
         r'\bsearch(?:\s+google)?\s+for\s+["“](.+?)["”]',
         task_lower
@@ -32,9 +59,6 @@ def verify_task(task: str, observation: dict):
             r"\bsearch(?:\s+google)?\s+for\s+(.+?)\s*$",
             task_lower
         )
-
-    if search_match:
-        query = normalize(search_match.group(1))
 
     if search_match:
         query = normalize(search_match.group(1))
@@ -105,22 +129,30 @@ def verify_task(task: str, observation: dict):
     # 3. File opening verification
     if "find" in task_lower or "open" in task_lower:
         match = re.search(
-            r"([\w().-]+\.(?:pdf|docx|txt))\b",
+            r"([\w().-]+\.pdf)\b",
             task_lower
         )
 
         if match:
             filename = match.group(1)
 
-            document_active = (
-                control_type == "documentcontrol"
-                or "pdf document" in focused
+            verified = verify_pdf_open(
+                filename=filename,
+                app=app,
+                window=window,
+                focused=focused,
+                control_type=control_type
             )
 
-            if filename in window and document_active:
+            if verified:
                 print(f"[VERIFIER] SUCCESS: {filename} opened")
                 return True
 
+            print(
+                f"[VERIFIER] PDF not verified: {filename} | "
+                f"App={app} | Window={window} | "
+                f"Focused={focused} | Type={control_type}"
+            )
             return False
 
     return None
